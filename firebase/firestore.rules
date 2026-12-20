@@ -1,0 +1,89 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isAdmin()  { return signedIn() && request.auth.token.role == 'admin'; }
+    function verified() { return signedIn() && request.auth.token.email_verified == true; }
+
+    // ---- User profiles ----
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'email', 'campus', 'studentId', 'createdAt'])
+        && request.resource.data.email == request.auth.token.email;
+      allow update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'campus', 'studentId']);
+      allow delete: if false;
+    }
+
+    // ---- Lost / found reports ----
+    match /items/{itemId} {
+      allow read: if signedIn();
+
+      allow create: if verified()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.type in ['lost', 'found']
+        && request.resource.data.status == 'active'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt <= request.time + duration.value(366, 'd')
+        && request.resource.data.keys().hasOnly([
+             'type', 'name', 'category', 'description', 'color', 'brand', 'features',
+             'eventDate', 'eventTime', 'location', 'thumb', 'imageCount', 'status', 'ownerId',
+             'ownerName', 'createdAt', 'expiresAt', 'securityDesk', 'verificationQuestion'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80
+        && request.resource.data.description is string && request.resource.data.description.size() <= 1000
+        && request.resource.data.imageCount is int && request.resource.data.imageCount >= 0 && request.resource.data.imageCount <= 3
+        && (!('thumb' in request.resource.data) || (request.resource.data.thumb is string && request.resource.data.thumb.size() <= 60000));
+
+      // Owners may change content and mark recovered. They cannot change ownership, type or timestamps.
+      allow update: if (signedIn() && resource.data.ownerId == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+               'name', 'category', 'description', 'color', 'brand', 'features', 'eventDate',
+               'eventTime', 'location', 'status', 'securityDesk', 'verificationQuestion'])
+          && request.resource.data.status in ['active', 'recovered'])
+        || isAdmin();
+
+      allow delete: if (signedIn() && resource.data.ownerId == request.auth.uid) || isAdmin();
+
+      // Full-size (shrunk) photos, stored as small JPEG data URLs: items/<id>/photos/p0..p2
+      match /photos/{photoId} {
+        allow read: if signedIn();
+        allow create: if verified()
+          && getAfter(/databases/$(database)/documents/items/$(itemId)).data.ownerId == request.auth.uid
+          && request.resource.data.keys().hasOnly(['data', 'order'])
+          && request.resource.data.order is int
+          && request.resource.data.data is string
+          && request.resource.data.data.size() < 700000
+          && request.resource.data.data.matches('data:image/jpeg;base64,.*');
+        allow delete: if signedIn()
+          && (get(/databases/$(database)/documents/items/$(itemId)).data.ownerId == request.auth.uid || isAdmin());
+      }
+
+      // Private ownership answer: only the report owner (and admins for review) can read it.
+      match /private/{docId} {
+        allow read: if signedIn()
+          && (get(/databases/$(database)/documents/items/$(itemId)).data.ownerId == request.auth.uid || isAdmin());
+        // getAfter lets the item and its private doc be created in the same batch.
+        allow create, update: if verified()
+          && getAfter(/databases/$(database)/documents/items/$(itemId)).data.ownerId == request.auth.uid
+          && request.resource.data.keys().hasOnly(['answer'])
+          && request.resource.data.answer is string && request.resource.data.answer.size() <= 160;
+        allow delete: if signedIn()
+          && (get(/databases/$(database)/documents/items/$(itemId)).data.ownerId == request.auth.uid || isAdmin());
+      }
+    }
+
+    // ---- App settings (admin-controlled expiry duration) ----
+    match /settings/{docId} {
+      allow read: if signedIn();
+      allow write: if isAdmin() && docId == 'app'
+        && request.resource.data.keys().hasOnly(['expiryDays'])
+        && request.resource.data.expiryDays is int
+        && request.resource.data.expiryDays >= 1 && request.resource.data.expiryDays <= 365;
+    }
+
+    match /{document=**} { allow read, write: if false; }
+  }
+}

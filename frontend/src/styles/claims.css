@@ -1,0 +1,23 @@
+.claim-list { display: grid; gap: 1rem; margin-top: 1rem; }
+.claim-card { border: 1px solid var(--line); border-radius: 14px; padding: 1.1rem; box-shadow: var(--shadow); display: grid; gap: .6rem; }
+.claim-card p { margin: 0; }
+.claim-card textarea { font: inherit; padding: .6rem .8rem; border: 1.5px solid var(--line); border-radius: 10px; width: 100%; }
+.claim-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.claim-head h3 { margin: 0; }
+.status { padding: .2rem .7rem; border-radius: 99px; font-size: .8rem; font-weight: 700; background: var(--sky); color: var(--navy); }
+.status-pending { background: #fff4d6; color: #7a5600; }
+.status-under_review { background: #dbeafe; color: #1e429f; }
+.status-approved { background: #def7ec; color: #046c4e; }
+.status-rejected { background: #fde8e8; color: #9b1c1c; }
+.status-returned { background: #e5e7eb; color: #374151; }
+.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; background: var(--sky); border-radius: 12px; padding: .9rem; }
+.compare h4 { margin: 0 0 .3rem; color: var(--navy); }
+.compare p { margin: .2rem 0; font-size: .93rem; }
+.notif-list { list-style: none; padding: 0; margin: 1rem 0; display: grid; gap: .6rem; }
+.notif-list li { display: flex; justify-content: space-between; gap: 1rem; align-items: flex-start; border: 1px solid var(--line); border-radius: 12px; padding: .9rem 1rem; }
+.notif-list li.unread { background: var(--sky); border-color: var(--sky-2); }
+.notif-list p { margin: .2rem 0; }
+.bell { position: relative; display: inline-grid; place-items: center; padding: .5rem; color: var(--navy); border-radius: 10px; }
+.bell:hover { background: var(--sky); }
+.badge { position: absolute; top: 0; right: 0; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #c0262d; color: #fff; font-size: .7rem; font-weight: 700; display: grid; place-items: center; }
+@media (max-width: 640px) { .compare { grid-template-columns: 1fr; } }

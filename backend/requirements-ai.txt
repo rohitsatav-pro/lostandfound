@@ -1,0 +1,3 @@
+# Heavy AI dependencies for Phase 6. Install torch first (see README), then this file.
+torch
+transformers>=4.40,<5
